@@ -819,9 +819,14 @@ async function startLive(){
     lkRoom.on(LK.RoomEvent.ParticipantConnected, (p)=>{ if(p.isAgent || /agent/i.test(p.identity)) addMsg("sys","Agent joined"); });
     lkRoom.on(LK.RoomEvent.Disconnected, ()=>finishLive(!liveConnected));
     if(lkRoom.registerTextStreamHandler){
+      const seenSeg = new Set(); let lastLine = "";
       lkRoom.registerTextStreamHandler("lk.transcription", async (reader, who)=>{
+        const a = (reader.info && reader.info.attributes) || {};
         const text = (await reader.readAll() || "").trim(); if(!text) return;
+        if(a["lk.transcription_final"] === "false") return;
+        const seg = a["lk.segment_id"]; if(seg){ if(seenSeg.has(seg)) return; seenSeg.add(seg); }
         const mine = who && lkRoom && who.identity===lkRoom.localParticipant.identity;
+        const key = (mine?"me|":"bot|") + text; if(key === lastLine) return; lastLine = key;
         addMsg(mine?"me":"bot", text, mine?"you":null);
       });
     }
@@ -848,7 +853,7 @@ async function finishLive(failed){
   if(failed || !info) return;
   addMsg("sys","Call ended · waiting for the report…");
   $("judgeBox").classList.add("show"); $("judgeTxt").textContent = "Waiting for the agent to send the call for review…";
-  for(let i=0;i<12;i++){
+  for(let i=0;i<24;i++){
     await new Promise(r=>setTimeout(r, 2500));
     try{
       const r = await fetch("/api/calls?room="+encodeURIComponent(info.room)); const j = await r.json();
