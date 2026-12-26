@@ -245,6 +245,19 @@ async def entrypoint(ctx: JobContext):
             if role == "user":
                 shopper_spoke["v"] = True
 
+    @session.on("agent_state_changed")
+    def _on_state(ev):
+        logger.info(f"STEP agent state: {ev.old_state} -> {ev.new_state}")
+
+    @session.on("error")
+    def _on_error(ev):
+        src = type(ev.source).__module__ + "." + type(ev.source).__name__
+        logger.error(f"STEP FAILED in {src}: {ev.error}")
+
+    @session.on("close")
+    def _on_close(ev):
+        logger.info(f"STEP session closed: reason={ev.reason} error={ev.error}")
+
     logged = {"done": False}
 
     async def on_shutdown():
@@ -274,6 +287,7 @@ async def entrypoint(ctx: JobContext):
 
     ctx.add_shutdown_callback(on_shutdown)
     await ctx.connect()
+    logger.info("STEP 1/4 connected to room")
 
     if mode == "phone":
         if not SIP_OUTBOUND_TRUNK_ID:
@@ -295,10 +309,17 @@ async def entrypoint(ctx: JobContext):
             return
     else:
         agent.participant = await ctx.wait_for_participant()
+        logger.info(f"STEP 2/4 shopper joined: {agent.participant.identity}")
         await session.start(agent=agent, room=ctx.room)
+        logger.info("STEP 3/4 voice session started")
 
     # On a confirmation call, the agent speaks first.
-    await session.generate_reply(instructions="Start the call now with step 1 of the call flow.")
+    logger.info("STEP 4/4 asking Gemini for the greeting")
+    try:
+        await session.generate_reply(instructions="Start the call now with step 1 of the call flow.")
+        logger.info("STEP greeting finished")
+    except Exception as e:  # noqa: BLE001
+        logger.exception(f"STEP FAILED while greeting: {e}")
 
 
 if __name__ == "__main__":
