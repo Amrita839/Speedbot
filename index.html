@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SpeedBot · AI COD confirmation calls</title>
+<meta name="description" content="SpeedBot: an AI voice agent that confirms cash-on-delivery orders in English and Hindi, auto-tags every call and scores bot quality. Built by Amrita Kumari.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: a three-column console. Order on the left, the live call in the middle, the auto-generated call report on the right. */
+:root{
+  --blue:#2D5BFF; --blue-deep:#1A3BC9; --blue-soft:#E4EAFF;
+  --ink:#0E1530; --paper:#F3F4F8; --card:#FFFFFF; --muted:#5B6380; --line:#DCE0EC;
+  --sun:#FFD84D; --pink:#FF9EC7; --mint:#8BE3C3;
+  --good:#1B7F4B; --good-soft:#DDF4E8; --warn:#9A5A00; --warn-soft:#FFF1D6; --bad:#B3261E; --bad-soft:#FDE3E1;
+  --display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;
+  --body:"DM Sans","Segoe UI",system-ui,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--paper);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.5;
+  background-image:radial-gradient(var(--line) 1px,transparent 1px);background-size:22px 22px}
+a{color:var(--blue)}
+button{font:inherit;cursor:pointer;color:inherit}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px;border-radius:6px}
+h1,h2,h3{font-family:var(--display);margin:0;line-height:1.1;text-wrap:balance}
+p{margin:0}
+.mono{font-family:var(--mono)}
+.wrap{max-width:1320px;margin:0 auto;padding:0 18px}
+
+/* header */
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:16px 0}
+.brand{display:flex;align-items:center;gap:10px}
+.logo{width:38px;height:38px;border-radius:12px;background:var(--blue);color:#fff;display:grid;place-items:center;font-family:var(--display);font-weight:800;font-size:1.1rem}
+.brand b{font-family:var(--display);font-size:1.3rem;font-weight:800}
+.brand small{display:block;color:var(--muted);font-size:.8rem}
+nav.tabs{display:flex;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:99px;padding:5px}
+nav.tabs button{border:none;background:none;border-radius:99px;padding:7px 14px;font-weight:600;font-size:.9rem;color:var(--muted)}
+nav.tabs button[aria-selected="true"]{background:var(--ink);color:#fff}
+.intro{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;padding:6px 0 16px}
+.intro h1{font-size:clamp(1.6rem,3vw,2.3rem);font-weight:800;letter-spacing:-.02em}
+.intro h1 em{font-style:normal;color:var(--blue)}
+.intro p{color:var(--muted);max-width:70ch}
+.pill{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:.72rem;padding:3px 9px;border-radius:99px;background:var(--blue-soft);color:var(--blue-deep);white-space:nowrap}
+.pill.good{background:var(--good-soft);color:var(--good)}
+.pill.warn{background:var(--warn-soft);color:var(--warn)}
+.pill.bad{background:var(--bad-soft);color:var(--bad)}
+.pill.sun{background:var(--sun);color:var(--ink)}
+
+/* layout */
+.view{display:none}
+.view.show{display:block}
+.console{display:grid;grid-template-columns:300px minmax(0,1fr) 340px;gap:16px;align-items:start;padding-bottom:30px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.panel h2{font-size:1.05rem}
+.label{font-family:var(--mono);font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+select,input[type=text],input[type=password]{font:inherit;border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--card);color:var(--ink);width:100%}
+.kv{display:flex;flex-direction:column;gap:6px;font-size:.9rem}
+.kv div{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dashed var(--line);padding-bottom:5px}
+.kv span:first-child{color:var(--muted)}
+.kv span:last-child{text-align:right}
+.seg{display:flex;gap:4px;background:var(--paper);border-radius:10px;padding:4px}
+.seg button{flex:1;border:none;background:none;border-radius:8px;padding:6px;font-weight:600;font-size:.85rem;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(14,21,48,.12)}
+.check{display:flex;gap:8px;align-items:center;font-size:.88rem}
+.check input{accent-color:var(--blue);width:16px;height:16px}
+details.byok summary{cursor:pointer;font-size:.85rem;color:var(--blue);font-weight:600}
+details.byok .inner{display:flex;flex-direction:column;gap:8px;margin-top:8px;font-size:.82rem;color:var(--muted)}
+
+/* phone */
+.phone{background:var(--card);border:1px solid var(--line);border-radius:22px;display:flex;flex-direction:column;height:640px;overflow:hidden;box-shadow:0 14px 40px rgba(14,21,48,.07)}
+.phonehead{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.who{display:flex;align-items:center;gap:10px}
+.av{width:40px;height:40px;border-radius:50%;background:var(--blue);color:#fff;display:grid;place-items:center;font-weight:700}
+.who small{display:block;color:var(--muted);font-size:.78rem}
+.status{font-family:var(--mono);font-size:.78rem;display:flex;align-items:center;gap:8px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--line)}
+.dot.live{background:#E5484D;animation:blink 1.2s infinite}
+.dot.listen{background:var(--good);animation:blink .8s infinite}
+@keyframes blink{50%{opacity:.35}}
+.transcript{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:8px;background:#F7F8FC}
+.empty{margin:auto;text-align:center;color:var(--muted);max-width:42ch;display:flex;flex-direction:column;gap:10px;align-items:center}
+.empty b{font-family:var(--display);font-size:1.2rem;color:var(--ink)}
+.msg{max-width:82%;padding:9px 13px;border-radius:16px;font-size:.94rem;animation:pop .25s both}
+.msg small{display:block;font-family:var(--mono);font-size:.65rem;opacity:.7;margin-top:3px}
+.msg.bot{background:var(--card);border:1px solid var(--line);border-top-left-radius:4px;align-self:flex-start}
+.msg.me{background:var(--blue);color:#fff;border-top-right-radius:4px;align-self:flex-end}
+.msg.sys{align-self:center;background:none;color:var(--muted);font-family:var(--mono);font-size:.72rem;padding:2px}
+.msg.interim{opacity:.55;font-style:italic}
+@keyframes pop{from{opacity:0;transform:translateY(6px)}}
+.controls{border-top:1px solid var(--line);padding:12px;display:flex;flex-direction:column;gap:10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;min-height:30px}
+.chips button{border:1.5px solid var(--blue);background:var(--card);color:var(--blue);border-radius:99px;padding:5px 11px;font-size:.84rem;font-weight:500}
+.chips button:hover{background:var(--blue-soft)}
+.row{display:flex;gap:8px;align-items:center}
+.row input{flex:1}
+.btn{border:none;border-radius:12px;padding:10px 16px;font-weight:700;background:var(--blue);color:#fff;box-shadow:0 5px 0 var(--blue-deep);transition:transform .08s, box-shadow .08s;white-space:nowrap}
+.btn:active{transform:translateY(3px);box-shadow:0 2px 0 var(--blue-deep)}
+.btn.red{background:#E5484D;box-shadow:0 5px 0 #A8282C}
+.btn.ghost{background:var(--card);color:var(--ink);border:1.5px solid var(--ink);box-shadow:none}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.mic{width:44px;height:44px;border-radius:50%;border:none;background:var(--paper);font-size:1.2rem;flex:none}
+.mic.on{background:var(--good);color:#fff}
+.hint{font-size:.78rem;color:var(--muted)}
+
+/* report */
+.outcome{border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:4px;background:var(--paper)}
+.outcome .big{font-family:var(--display);font-size:1.5rem;font-weight:800}
+.outcome.good{background:var(--good-soft)} .outcome.good .big{color:var(--good)}
+.outcome.warn{background:var(--warn-soft)} .outcome.warn .big{color:var(--warn)}
+.outcome.bad{background:var(--bad-soft)} .outcome.bad .big{color:var(--bad)}
+.checks{display:flex;flex-direction:column;gap:6px;font-size:.88rem}
+.checks div{display:flex;gap:8px;align-items:flex-start}
+.checks i{font-style:normal;width:20px;flex:none;text-align:center;font-weight:700}
+.checks .ok i{color:var(--good)} .checks .no i{color:var(--bad)} .checks .na{color:var(--muted)}
+.score{display:flex;align-items:baseline;gap:8px}
+.score b{font-family:var(--display);font-size:2.2rem;font-weight:800}
+.bar{height:8px;background:var(--line);border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--blue);transition:width .4s}
+pre.tag{margin:0;background:var(--ink);color:#DCE3FF;border-radius:12px;padding:12px;font-size:.75rem;overflow-x:auto;white-space:pre-wrap;word-break:break-word}
+
+/* dashboard */
+.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+.kpi small{display:block;color:var(--muted);font-size:.78rem}
+.kpi b{font-family:var(--display);font-size:1.7rem;font-weight:800;font-variant-numeric:tabular-nums}
+.kpi span{display:block;font-family:var(--mono);font-size:.7rem;color:var(--muted)}
+.dgrid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-top:16px}
+.hbar{display:flex;flex-direction:column;gap:9px}
+.hbar div{display:flex;flex-direction:column;gap:3px;font-size:.86rem}
+.hbar div span{display:flex;justify-content:space-between;gap:8px}
+.hbar i{display:block;height:10px;border-radius:99px;background:var(--blue);min-width:4px}
+.tablewrap{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:16px;margin-top:16px}
+table{border-collapse:collapse;width:100%;font-size:.86rem;min-width:820px}
+th,td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{font-family:var(--mono);font-size:.68rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:500;background:var(--paper)}
+tr:last-child td{border-bottom:none}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+.fixes{display:flex;flex-direction:column;gap:8px;font-size:.9rem}
+.fixes div{background:var(--paper);border-radius:12px;padding:10px 12px}
+.fixes b{font-family:var(--display)}
+
+/* how it works */
+.how{display:grid;grid-template-columns:1.2fr 1fr;gap:16px;padding-bottom:30px}
+.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.flow div{background:var(--paper);border-radius:14px;padding:12px;font-size:.86rem}
+.flow b{display:block;font-family:var(--display);margin-bottom:3px}
+.panel ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:.92rem}
+footer{color:var(--muted);font-size:.8rem;padding:20px 0 40px;border-top:1px solid var(--line)}
+.svc{display:flex;flex-wrap:wrap;gap:6px}
+.btn.live{background:var(--ink);box-shadow:0 5px 0 #000}
+.livebar{display:none;align-items:center;justify-content:space-between;gap:10px;background:var(--ink);color:#fff;border-radius:12px;padding:10px 12px}
+.livebar.show{display:flex}
+.livebar b{font-family:var(--display)}
+.wave{display:flex;gap:3px;align-items:flex-end;height:18px}
+.wave i{width:4px;background:var(--mint);border-radius:2px;height:4px;transition:height .1s}
+.judge{background:var(--blue-soft);border-radius:12px;padding:12px;font-size:.88rem;display:none;flex-direction:column;gap:6px}
+.judge.show{display:flex}
+
+@media (max-width:1150px){
+  .console{grid-template-columns:1fr 1fr}
+  .console .callcol{grid-column:1 / -1;order:-1}
+  .kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .dgrid,.how{grid-template-columns:1fr}
+}
+@media (max-width:700px){
+  .console{grid-template-columns:1fr}
+  .phone{height:560px}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .flow{grid-template-columns:1fr 1fr}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand"><div class="logo">S</div><div><b>SpeedBot</b><small>AI voice agent for COD confirmation</small></div></div>
+    <nav class="tabs" role="tablist" aria-label="Views">
+      <button role="tab" id="tab-call" aria-selected="true" data-view="call">Live call</button>
+      <button role="tab" id="tab-dash" aria-selected="false" data-view="dash">Dashboard</button>
+      <button role="tab" id="tab-how" aria-selected="false" data-view="how">How it works</button>
+    </nav>
+  </header>
+
+  <!-- ============ LIVE CALL ============ -->
+  <section class="view show" id="view-call" aria-labelledby="tab-call">
+    <div class="intro">
+      <div>
+        <h1>Confirm a COD order <em>by voice</em>, then see the call auto-tagged and scored.</h1>
+        <p>Press <b>⚡ Talk live (AI)</b> for a real-time voice call with the AI agent, or use the lightweight browser call: talk (Chrome), type, or press <b>Play a sample shopper</b> to watch a full call.</p>
+      </div>
+      <span class="pill sun">Sample store and orders · real AI when services are on</span>
+    </div>
+
+    <div class="console">
+      <!-- order -->
+      <aside class="panel" aria-label="Order and settings">
+        <h2>1 · The order</h2>
+        <label class="label" for="orderSel">Sample COD order</label>
+        <select id="orderSel"></select>
+        <div class="kv" id="orderKv"></div>
+        <div class="label">Agent language</div>
+        <div class="seg" role="group" aria-label="Agent language">
+          <button type="button" data-lang="en" aria-pressed="true">English</button>
+          <button type="button" data-lang="hi" aria-pressed="false">हिन्दी</button>
+        </div>
+        <label class="check"><input type="checkbox" id="voiceOn" checked> Speak out loud</label>
+        <label class="check"><input type="checkbox" id="micAuto" checked> Listen to my mic after each question</label>
+        <div class="label">Sample shopper (autoplay)</div>
+        <select id="personaSel"></select>
+        <button class="btn ghost" type="button" id="playPersona">▶ Play a sample shopper</button>
+        <div class="label">Live services</div>
+        <div class="svc" id="svc"><span class="pill">Checking…</span></div>
+        <label class="check"><input type="checkbox" id="llmEvery" checked> Gemini reads every reply (else only unclear ones)</label>
+        <span id="brainState" class="pill">Brain: keyword rules</span>
+      </aside>
+
+      <!-- call -->
+      <div class="callcol">
+        <div class="phone">
+          <div class="phonehead">
+            <div class="who"><div class="av" id="custAv">P</div><div><b id="custName">Priya Sharma</b><small id="custPhone">+91 98XXX XX412 · COD ₹1,148</small></div></div>
+            <div class="status"><span class="dot" id="dot"></span><span id="statusTxt">Ready</span><span id="timer">00:00</span></div>
+          </div>
+          <div class="transcript" id="transcript" aria-live="polite">
+            <div class="empty" id="emptyState">
+              <b>Ready to call</b>
+              <p>The agent introduces itself as an AI, reads back the order, checks the address, offers a prepaid discount, and handles cancels, callbacks and "let me talk to a human".</p>
+              <p class="hint">Try saying: "haan bhej do", "address galat hai", "baad mein call karo", "mujhe kisi insaan se baat karni hai".</p>
+            </div>
+          </div>
+          <div class="controls">
+            <div class="livebar" id="liveBar" aria-live="polite"><div><b>Live AI call</b> · <span id="liveState">connecting…</span></div><div class="wave" id="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><button class="btn red" type="button" id="liveEnd">Hang up</button></div>
+            <div class="chips" id="chips" aria-label="Quick replies"></div>
+            <div class="row">
+              <button class="mic" type="button" id="micBtn" aria-label="Talk" title="Talk">🎙</button>
+              <input type="text" id="typeBox" placeholder="Type a reply, e.g. haan bhej do" aria-label="Type your reply" disabled>
+              <button class="btn ghost" type="button" id="sendBtn" disabled>Send</button>
+            </div>
+            <div class="row" style="justify-content:space-between">
+              <span class="hint" id="micHint">Voice works best in Chrome. No mic? Type or tap a reply.</span>
+              <div class="row">
+                <button class="btn live" type="button" id="liveBtn" disabled title="Needs LiveKit to be configured">⚡ Talk live (AI)</button>
+                <button class="btn" type="button" id="callBtn">📞 Start call</button>
+                <button class="btn red" type="button" id="endBtn" disabled>End</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- report -->
+      <aside class="panel" aria-label="Call report" id="report">
+        <h2>2 · Auto call report</h2>
+        <div class="outcome" id="outcomeBox"><span class="label">Outcome</span><span class="big" id="outcomeTxt">Waiting for a call</span><span class="hint" id="outcomeSub">The tag is written when the call ends.</span></div>
+        <div class="kv" id="reportKv"></div>
+        <div>
+          <div class="label">Bot quality check</div>
+          <div class="score"><b id="qScore">–</b><span class="hint">/ 100</span></div>
+          <div class="bar"><i id="qBar" style="width:0"></i></div>
+        </div>
+        <div class="checks" id="checks"></div>
+        <div>
+          <div class="label" style="margin-bottom:6px">Tags pushed to the order (Shopify)</div>
+          <pre class="tag" id="tagOut">—</pre>
+        </div>
+        <div class="judge" id="judgeBox"><span class="label">Gemini judge</span><span id="judgeTxt"></span></div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ============ DASHBOARD ============ -->
+  <section class="view" id="view-dash" aria-labelledby="tab-dash">
+    <div class="intro">
+      <div>
+        <h1>Every call, <em>tagged and measured.</em></h1>
+        <p>The metrics a voice team runs on: connect, confirmation, cancellation before dispatch, transfer rate and why, prepaid conversion, latency and bot quality. Includes <span id="seedCount">60</span> simulated sample calls plus your live calls.</p>
+      </div>
+      <div class="row"><span class="pill sun">Sample + live data</span><button class="btn ghost" type="button" id="resetBtn">Reset live calls</button></div>
+    </div>
+    <div class="kpis" id="kpis"></div>
+    <div class="dgrid">
+      <div class="panel"><h2>Outcomes</h2><div class="hbar" id="outBars"></div></div>
+      <div class="panel"><h2>Why calls went to a human</h2><div class="hbar" id="xferBars"></div></div>
+      <div class="panel"><h2>Top fixes this week</h2><div class="fixes" id="fixes"></div></div>
+    </div>
+    <div class="tablewrap"><table id="callTable"></table></div>
+    <p class="hint" style="margin:10px 0 30px">RTO saved assumes ₹250 per returned COD parcel avoided (industry write-ups put it at ₹150–400). Sample calls are simulated personas, not real shoppers.</p>
+  </section>
+
+  <!-- ============ HOW ============ -->
+  <section class="view" id="view-how" aria-labelledby="tab-how">
+    <div class="intro"><div><h1>How SpeedBot <em>works</em></h1><p>Two ways to call: a real-time AI voice agent, and a lightweight browser call. Both feed the same judge, call log and dashboard.</p></div></div>
+    <div class="how">
+      <div class="panel">
+        <h2>⚡ Live AI call (real-time)</h2>
+        <div class="flow">
+          <div><b>1 · Hear</b>Sarvam speech-to-text, auto-detecting Hindi, English and Hinglish</div>
+          <div><b>2 · Think</b>Gemini runs the conversation and calls tools: confirm, cancel with reason, update address, prepaid link, callback, transfer</div>
+          <div><b>3 · Speak</b>Sarvam text-to-speech in an Indian voice, with interruptions handled by voice activity detection</div>
+          <div><b>4 · Log</b>The agent posts the call; a Gemini judge tags and scores it into the shared call log (Supabase)</div>
+        </div>
+        <ul>
+          <li>Runs on <b>LiveKit Agents</b> (Python). Adapted from LiveKit's open-source <i>outbound-caller-python</i> example (MIT); the same agent can dial real phone numbers over a SIP trunk.</li>
+        </ul>
+        <h2 style="margin-top:6px">📞 Browser call (lightweight)</h2>
+        <div class="flow">
+          <div><b>1 · Listen</b>Browser speech recognition (en-IN / hi-IN), typed replies, or sample shoppers</div>
+          <div><b>2 · Understand</b>Gemini classifies each reply on the server, with Hinglish keyword rules as an instant fallback</div>
+          <div><b>3 · Respond</b>A COD state machine: confirm → address → prepaid offer, with cancel, callback and handoff anywhere</div>
+          <div><b>4 · Tag + score</b>Rule checks (latency, reprompts) plus the Gemini judge's review of the transcript</div>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>Metrics, defined</h2>
+        <ul>
+          <li><b>Connect rate</b>: calls where the shopper spoke ÷ calls placed</li>
+          <li><b>Confirmation rate</b>: confirmed ÷ connected</li>
+          <li><b>Pre-dispatch cancels</b>: cancelled ÷ connected. Each one is a return that never ships</li>
+          <li><b>Transfer rate</b>: handed to a human ÷ connected, split by reason</li>
+          <li><b>Prepaid conversion</b>: accepted the UPI link ÷ confirmed</li>
+          <li><b>Bot latency</b>: time from the shopper finishing to the bot starting to speak</li>
+          <li><b>Quality score</b>: share of checklist items passed: AI disclosure, order read back, address checked, questions handled, max one reprompt, no OTP or card requests, clear outcome (plus latency and call length for browser calls)</li>
+        </ul>
+        <h2 style="margin-top:6px">Built by</h2>
+        <p>Amrita Kumari · <a href="https://www.linkedin.com/in/amrita-kumari-9026712b7/">LinkedIn</a> · <a href="https://github.com/Amrita839">GitHub</a></p>
+      </div>
+    </div>
+  </section>
+
+  <footer>SpeedBot is an independent project by Amrita Kumari, not affiliated with any company. Store, orders and shoppers are fictional. Phone agent adapted from LiveKit's outbound-caller-python (MIT).</footer>
+</div>
+
+<script src="vendor/livekit-client.umd.js"></script>
+<script>
+(function(){
+"use strict";
+// ---------------- data ----------------
+const ORDERS = [
+  {id:"#KS-1042", store:"Kora Skincare", name:"Priya Sharma", first:"Priya", phone:"+91 98XXX XX412", items:{en:"a Vitamin C serum and an SPF 50 sunscreen",hi:"विटामिन सी सीरम और एसपीएफ़ 50 सनस्क्रीन"}, amount:1148, addr:{en:"12th Main, Indiranagar, Bengaluru",hi:"ट्वेल्थ मेन, इंदिरानगर, बेंगलुरु"}, risk:"Medium", off:50},
+  {id:"#KS-1043", store:"Kora Skincare", name:"Rahul Verma", first:"Rahul", phone:"+91 99XXX XX087", items:{en:"a beard oil combo",hi:"बियर्ड ऑयल कॉम्बो"}, amount:699, addr:{en:"Gomti Nagar, Lucknow",hi:"गोमती नगर, लखनऊ"}, risk:"High", off:40},
+  {id:"#KS-1044", store:"Kora Skincare", name:"Anjali Singh", first:"Anjali", phone:"+91 70XXX XX331", items:{en:"a hair repair kit",hi:"हेयर रिपेयर किट"}, amount:1499, addr:{en:"Boring Road, Patna",hi:"बोरिंग रोड, पटना"}, risk:"High", off:75}
+];
+const T = {
+  en:{
+    intro:"Hi {first}, I'm Asha, an AI assistant calling from {store} about your cash on delivery order. Do you have 30 seconds?",
+    details:"You ordered {items}, total {amount} rupees, to be paid in cash on delivery. Shall we go ahead and ship it?",
+    address:"Great. We'll deliver to {addr}. Is this address correct?",
+    newaddr:"No problem. Please tell me the correct address, or a landmark.",
+    addrNoted:"Got it. I've updated the address to: {newaddr}.",
+    prepaid:"One last thing. If you pay now by UPI, you get {off} rupees off. Shall I send the payment link on WhatsApp?",
+    prepaidYes:"Done, I've sent the link on WhatsApp.",
+    close:"Thank you, {first}! Your order will ship today. Have a great day.",
+    reason:"Okay, I'll cancel it. May I ask why, so we can improve?",
+    cancelled:"Thanks for telling me. Your order is cancelled and you won't be charged anything. Have a good day.",
+    callback:"No problem, I'll call you back later today. Bye!",
+    transfer:"Sure. I'm connecting you to someone from our team right now.",
+    reprompt:"Sorry, I didn't catch that. Could you say yes or no?",
+    hello:"Hello? Can you hear me?",
+    delivery:"It usually arrives in 3 to 5 days.",
+    returns:"You can return it within 7 days of delivery.",
+    noResp:"I couldn't hear anything, so I'll try again later. Bye!",
+    upset:"I'm sorry about that. Let me connect you to someone from our team right away."
+  },
+  hi:{
+    intro:"नमस्ते {first} जी, मैं आशा हूँ, {store} की एआई असिस्टेंट। आपके कैश ऑन डिलीवरी ऑर्डर के बारे में कॉल किया है। क्या आपके पास तीस सेकंड हैं?",
+    details:"आपने {items} ऑर्डर किया है, कुल {amount} रुपये, जो डिलीवरी पर कैश में देने हैं। क्या हम इसे भेज दें?",
+    address:"बढ़िया। हम इसे {addr} पर डिलीवर करेंगे। क्या यह पता सही है?",
+    newaddr:"कोई बात नहीं। कृपया सही पता या कोई लैंडमार्क बताइए।",
+    addrNoted:"ठीक है। मैंने पता बदलकर यह कर दिया है: {newaddr}।",
+    prepaid:"एक आखिरी बात। अगर आप अभी यूपीआई से पेमेंट करें, तो {off} रुपये की छूट मिलेगी। क्या मैं व्हाट्सऐप पर पेमेंट लिंक भेज दूँ?",
+    prepaidYes:"हो गया, मैंने व्हाट्सऐप पर लिंक भेज दिया है।",
+    close:"धन्यवाद {first} जी! आपका ऑर्डर आज ही भेज दिया जाएगा। आपका दिन शुभ हो।",
+    reason:"ठीक है, मैं इसे कैंसल कर देती हूँ। क्या आप बता सकते हैं क्यों, ताकि हम बेहतर कर सकें?",
+    cancelled:"बताने के लिए धन्यवाद। आपका ऑर्डर कैंसल हो गया है, आपसे कोई पैसा नहीं लिया जाएगा।",
+    callback:"कोई बात नहीं, मैं आज बाद में दोबारा कॉल करूँगी। धन्यवाद!",
+    transfer:"ज़रूर। मैं आपको अभी हमारी टीम से जोड़ रही हूँ।",
+    reprompt:"माफ़ कीजिए, मैं समझ नहीं पाई। क्या आप हाँ या ना में बता सकते हैं?",
+    hello:"हेलो? क्या आप मुझे सुन पा रहे हैं?",
+    delivery:"आमतौर पर यह तीन से पाँच दिन में पहुँच जाता है।",
+    returns:"आप डिलीवरी के सात दिन के अंदर इसे वापस कर सकते हैं।",
+    noResp:"मुझे कुछ सुनाई नहीं दिया, हम बाद में दोबारा कोशिश करेंगे। धन्यवाद!",
+    upset:"माफ़ कीजिए। मैं आपको अभी हमारी टीम से जोड़ रही हूँ।"
+  }
+};
+// Shopper personas for autoplay. Replies keyed by agent state. null = silence.
+const PERSONAS = [
+  {id:"happy", label:"Priya · confirms and pays by UPI", r:{intro:"haan ji, boliye", details:"haan bhej do", address:"haan sahi hai", prepaid:"haan link bhej do"}},
+  {id:"addr", label:"Rahul · changes the address", r:{intro:"haan bolo", details:"yes please send it", address:"nahi, address galat hai", newaddr:"Flat 302, Green Park Apartments, near the metro station", prepaid:"no, cash hi dunga"}},
+  {id:"cancel", label:"Anjali · cancels, ordered by mistake", r:{intro:"haan", details:"nahi chahiye, galti se order ho gaya", reason:"by mistake order ho gaya tha"}},
+  {id:"busy", label:"Busy · asks for a callback", r:{intro:"abhi busy hoon, baad mein call karo"}},
+  {id:"human", label:"Wants a human", r:{intro:"haan", details:"mujhe kisi insaan se baat karni hai"}},
+  {id:"faq", label:"Asks delivery time, then confirms", r:{intro:"ok", details:["kab tak deliver hoga?","theek hai, bhej do"], address:"correct", prepaid:"nahi"}},
+  {id:"confused", label:"Bot misunderstands twice", r:{intro:"haan", details:["woh jo blue wala tha","matlab woh wala"]}},
+  {id:"silent", label:"No one speaks", r:{intro:[null,null]}},
+  {id:"angry", label:"Upset shopper", r:{intro:"kya bakwas hai, baar baar call karte ho"}}
+];
+const KW = {
+  human:["human","person","agent","representative","real person","customer care","insaan","insan","aadmi","kisi se baat","kisi aur se","manager","इंसान","एजेंट","किसी से बात","कस्टमर केयर","मैनेजर"],
+  angry:["bakwas","stupid","nonsense","irritating","irritate","pagal","worst","faltu","बकवास","पागल","फालतू"],
+  later:["later","busy","call back","callback","baad mein","baad me","abhi nahi","not now","free nahi","बाद में","बिज़ी","बिजी","अभी नहीं","व्यस्त"],
+  delivery:["kab","when","kitne din","how long","arrive","pahunch","delivery date","कब","कितने दिन","पहुँच","पहुंच"],
+  returns:["return","wapas","vapas","refund","replace","वापस","रिटर्न","रिफंड"],
+  cancel:["cancel","mistake","galti","nahi chahiye","nahin chahiye","don't want","dont want","do not want","not needed","mat bhejo","mat bhejna","कैंसल","नहीं चाहिए","गलती","मत भेज"],
+  address:["address","pata","galat","wrong","change","badal","update","different","dusra","एड्रेस","पता","गलत","बदल","दूसरा"],
+  no:["no","nope","nahi","nahin","nai","na","mat","don't","dont","not","नहीं","नही","ना","मत"],
+  yes:["yes","yeah","yep","yup","ya","sure","ok","okay","haan","han","haa","ha","hanji","ji","theek","thik","bilkul","correct","right","confirm","send","bhej","kar do","go ahead","chalega","sahi","boliye","bolo","हाँ","हां","जी","ठीक","बिल्कुल","सही","भेज","कन्फर्म","चलेगा","बोलिए","बोलो"]
+};
+const REASONS = [
+  ["Ordered by mistake",["mistake","galti","गलती","accident"]],
+  ["Price too high",["expensive","mehenga","mahanga","price","cheaper","sasta","costly","महंगा","सस्ता"]],
+  ["Delivery too slow",["late","slow","der","time","jaldi","देर","जल्दी"]],
+  ["Changed mind",["mind","zarurat","need","chahiye nahi","ज़रूरत","जरूरत"]]
+];
+
+// ---------------- state ----------------
+const $ = id => document.getElementById(id);
+let lang = "en", order = ORDERS[0], call = null, rec = null, recActive = false, silenceT = null, timerT = null;
+let HEALTH = {gemini:false, supabase:false, livekit:false, model:null};
+let SERVER = [];
+const live = loadLive();
+
+function fill(s, extra){
+  const v = Object.assign({first:order.first, store:order.store, items:order.items[lang], amount:order.amount.toLocaleString("en-IN"), addr:order.addr[lang], off:order.off}, extra||{});
+  return s.replace(/\{(\w+)\}/g,(m,k)=> v[k]!==undefined ? v[k] : m);
+}
+function has(text, list){
+  const t = " " + text.toLowerCase().replace(/[.,!?।"]/g," ").replace(/\s+/g," ") + " ";
+  return list.some(w => {
+    if(!/^[a-z' ]+$/.test(w)) return t.includes(w);
+    const e = w.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+    const re = w.length<=3 ? new RegExp("(^|[^a-z'])"+e+"([^a-z']|$)") : new RegExp("(^|[^a-z'])"+e);
+    return re.test(t);
+  });
+}
+function intentRules(text, state){
+  if(has(text,KW.human)) return "human";
+  if(has(text,KW.angry)) return "angry";
+  if(state!=="newaddr" && state!=="reason"){
+    if(has(text,KW.later)) return "later";
+    if(has(text,KW.delivery)) return "delivery";
+    if(has(text,KW.returns)) return "returns";
+    if(has(text,KW.cancel)) return "cancel";
+    if(state==="address" && has(text,KW.address)) return "no";
+    if(state==="details" && has(text,KW.address)) return "address";
+    if(has(text,KW.no)) return "no";
+    if(has(text,KW.yes)) return "yes";
+    return "unknown";
+  }
+  return "free";
+}
+async function intentLLM(text, state){
+  if(!HEALTH.gemini) return null;
+  if(!["intro","details","address","prepaid"].includes(state)) return null;
+  try{
+    const ctrl = new AbortController(); const to = setTimeout(()=>ctrl.abort(), 7000);
+    const res = await fetch("/api/brain",{method:"POST", headers:{"Content-Type":"application/json"}, signal:ctrl.signal, body:JSON.stringify({state, text, lang})});
+    clearTimeout(to);
+    const j = await res.json().catch(()=>({}));
+    if(!res.ok) throw new Error(j.error || ("HTTP "+res.status));
+    setBrain("llm"); return j.intent;
+  }catch(e){ setBrain("err", String(e.message||e).slice(0,60)); return null; }
+}
+function setBrain(s, msg){
+  const el = $("brainState");
+  if(s==="llm"){ el.textContent="Brain: Gemini ("+(HEALTH.model||"")+")"; el.className="pill good"; }
+  else if(s==="err"){ el.textContent="Gemini failed ("+(msg||"error")+"), used rules"; el.className="pill warn"; }
+  else { el.textContent="Brain: keyword rules"; el.className="pill"; }
+}
+
+// ---------------- speech ----------------
+let voices = [];
+function loadVoices(){ try{ voices = speechSynthesis.getVoices(); }catch(e){ voices=[]; } }
+if("speechSynthesis" in window){ loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
+function pickVoice(l, shopper){
+  const want = l==="hi" ? ["hi-IN","hi"] : ["en-IN","en-GB","en"];
+  for(const w of want){
+    const list = voices.filter(v => v.lang && v.lang.replace("_","-").startsWith(w));
+    if(list.length) return shopper && list.length>1 ? list[list.length-1] : list[0];
+  }
+  return null;
+}
+function speak(text, opts){
+  opts = opts || {};
+  return new Promise(resolve=>{
+    const fallbackMs = Math.min(600 + text.length*45, 6000);
+    if(!$("voiceOn").checked || !("speechSynthesis" in window)){ setTimeout(resolve, opts.fast ? 250 : Math.min(400+text.length*18, 2200)); return; }
+    try{
+      const u = new SpeechSynthesisUtterance(text);
+      const l = opts.shopper ? "en" : lang;
+      const v = pickVoice(l, opts.shopper); if(v) u.voice = v;
+      u.lang = l==="hi" ? "hi-IN" : "en-IN";
+      u.rate = opts.shopper ? 1.05 : 1.0; u.pitch = opts.shopper ? 1.25 : 1.0;
+      let done = false; const fin = ()=>{ if(!done){ done = true; resolve(); } };
+      u.onstart = ()=>{ if(opts.onstart) opts.onstart(); };
+      u.onend = fin; u.onerror = fin;
+      setTimeout(fin, fallbackMs + 4000);
+      speechSynthesis.speak(u);
+    }catch(e){ setTimeout(resolve, 600); }
+  });
+}
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+if(!SR){ $("micHint").textContent = "This browser has no speech recognition. Type or tap a reply, or use Chrome for voice."; }
+function startListening(){
+  if(!SR || !call || call.ended || call.auto || !$("micAuto").checked) return;
+  stopListening();
+  try{
+    rec = new SR(); rec.lang = lang==="hi" ? "hi-IN" : "en-IN"; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
+    let gotFinal = false, interimEl = null;
+    rec.onstart = ()=>{ recActive = true; setStatus("listen"); $("micBtn").classList.add("on"); };
+    rec.onresult = e=>{
+      let txt = ""; let final = false;
+      for(let i=e.resultIndex;i<e.results.length;i++){ txt += e.results[i][0].transcript; if(e.results[i].isFinal) final = true; }
+      if(!interimEl){ interimEl = addMsg("me", txt, null, true); } else { interimEl.firstChild.textContent = txt; }
+      if(final){ gotFinal = true; interimEl.remove(); interimEl = null; userSaid(txt.trim(), "voice"); }
+    };
+    rec.onerror = ev=>{ if(ev.error==="not-allowed"||ev.error==="service-not-allowed"){ $("micAuto").checked=false; $("micHint").textContent="Mic blocked. Type or tap a reply instead (or allow the mic and tick the box)."; } };
+    rec.onend = ()=>{ recActive = false; $("micBtn").classList.remove("on"); if(interimEl){ interimEl.remove(); } if(call && !call.ended && !gotFinal && !call.busy){ setStatus("live"); onSilence(); } };
+    rec.start();
+  }catch(e){ /* already started */ }
+}
+function stopListening(){ try{ if(rec){ rec.onend=null; rec.abort(); } }catch(e){} rec=null; recActive=false; $("micBtn").classList.remove("on"); }
+
+// ---------------- UI helpers ----------------
+function addMsg(who, text, meta, interim){
+  const empty = $("emptyState"); if(empty) empty.remove();
+  const box = $("transcript"), d = document.createElement("div");
+  d.className = "msg "+who+(interim?" interim":"");
+  d.appendChild(document.createTextNode(text));
+  if(meta){ const s = document.createElement("small"); s.textContent = meta; d.appendChild(s); }
+  box.appendChild(d); box.scrollTop = box.scrollHeight; return d;
+}
+function setStatus(s){
+  const dot = $("dot"), t = $("statusTxt");
+  dot.className = "dot" + (s==="live"?" live":s==="listen"?" listen":"");
+  t.textContent = {ready:"Ready", live:"On call", listen:"Listening…", ended:"Call ended", speak:"Agent speaking"}[s] || s;
+}
+const CHIPS = {
+  intro:["haan ji, boliye","abhi busy hoon, baad mein call karo","mujhe kisi insaan se baat karni hai"],
+  details:["haan bhej do","nahi chahiye, galti se order ho gaya","kab tak deliver hoga?","address change karna hai"],
+  address:["haan sahi hai","nahi, address galat hai"],
+  newaddr:["Flat 302, Green Park, near metro station"],
+  prepaid:["haan link bhej do","nahi, cash hi dunga"],
+  reason:["galti se order ho gaya","bahut mehenga hai","delivery mein bahut time lag raha hai"]
+};
+function renderChips(){
+  const c = $("chips"); c.innerHTML = "";
+  if(!call || call.ended || call.auto) return;
+  (CHIPS[call.state]||[]).forEach(t=>{
+    const b = document.createElement("button"); b.type="button"; b.textContent=t;
+    b.addEventListener("click",()=>{ stopListening(); userSaid(t,"tap"); }); c.appendChild(b);
+  });
+}
+function fmtTime(ms){ const s=Math.floor(ms/1000); return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0"); }
+
+// ---------------- call engine ----------------
+function newCall(auto, persona){
+  return {id:Date.now(), order, lang, auto, persona, state:"intro", turns:[], started:Date.now(), ended:false, outcome:null, reason:null,
+    addrUpdated:false, newAddr:null, prepaid:false, reprompts:{}, maxReprompt:0, reached:{}, latencies:[], spoke:false, silence:0, busy:false, faq:0, personaIdx:{}, queue:[]};
+}
+async function botSay(key, extra, nextState, cont){
+  if(cont===undefined) cont = true;
+  const c = call; if(!c) return;
+  c.busy = true; stopListening(); setStatus("speak");
+  const text = fill(T[lang][key], extra);
+  const t0 = c.lastUserEnd || null;
+  let lat = null;
+  const el = addMsg("bot", text, null);
+  await speak(text, {onstart:()=>{ if(t0){ lat = Date.now()-t0; } }});
+  if(t0 && lat===null) lat = Math.max(120, Date.now() - t0 - Math.min(400+text.length*18,2200));
+  if(t0){ c.latencies.push(lat); el.querySelector("small") || (()=>{ const s=document.createElement("small"); s.textContent="replied in "+(lat/1000).toFixed(2)+"s"; el.appendChild(s); })(); c.lastUserEnd = null; }
+  c.turns.push({who:"bot", text, key});
+  if(nextState) { c.state = nextState; c.reached[nextState] = true; }
+  c.busy = false;
+  if(c.ended || c.ending || !cont) return;
+  if(c.queue.length){ return processUser(c.queue.shift()); }
+  setStatus("live"); renderChips();
+  if(c.auto) autoReply(); else startListening();
+}
+async function userSaid(text, via){
+  const c = call; if(!c || c.ended || c.ending) return;
+  addMsg("me", text, via==="voice"?"heard by mic":via==="auto"?"sample shopper":null);
+  if(c.busy){ c.queue.push(text); return; }
+  return processUser(text);
+}
+async function processUser(text){
+  const c = call; if(!c || c.ended || c.ending) return;
+  c.lastUserEnd = Date.now(); c.spoke = true; c.silence = 0;
+  c.turns.push({who:"shopper", text});
+  $("chips").innerHTML = "";
+  await handle(text);
+}
+async function handle(text){
+  const c = call, s = c.state;
+  let intent = intentRules(text, s);
+  if(HEALTH.gemini && intent!=="free" && ($("llmEvery").checked || intent==="unknown")){
+    const li = await intentLLM(text, s); if(li) intent = li;
+  }
+  c.turns[c.turns.length-1].intent = intent;
+  // global intents
+  if(intent==="human") return endCall("TRANSFERRED","Shopper asked for a human","transfer");
+  if(intent==="angry") return endCall("TRANSFERRED","Upset shopper","upset");
+  if(s==="newaddr"){ c.addrUpdated = true; c.newAddr = text; await botSay("addrNoted",{newaddr:text},null,false); return botSay("prepaid",null,"prepaid"); }
+  if(s==="reason"){ c.reason = categorise(text); return endCall("CANCELLED", c.reason, "cancelled"); }
+  if(intent==="later") return endCall("CALLBACK","Shopper busy, callback requested","callback");
+  if(intent==="delivery"||intent==="returns"){ c.faq++; await botSay(intent==="delivery"?"delivery":"returns",null,null,false); return botSay(s,null,s); }
+  if(s==="intro"){
+    if(intent==="yes") return botSay("details",null,"details");
+    if(intent==="cancel") return botSay("reason",null,"reason");
+    if(intent==="no") return endCall("CALLBACK","No time right now","callback");
+  }else if(s==="details"){
+    if(intent==="yes") return botSay("address",null,"address");
+    if(intent==="cancel"||intent==="no") return botSay("reason",null,"reason");
+    if(intent==="address") return botSay("newaddr",null,"newaddr");
+  }else if(s==="address"){
+    if(intent==="yes") return botSay("prepaid",null,"prepaid");
+    if(intent==="no"||intent==="address") return botSay("newaddr",null,"newaddr");
+    if(intent==="cancel") return botSay("reason",null,"reason");
+  }else if(s==="prepaid"){
+    if(intent==="yes"){ c.prepaid = true; c.ending = true; await botSay("prepaidYes",null,null,false); c.ending = false; return endCall("CONFIRMED", null, "close"); }
+    if(intent==="no"||intent==="cancel") return endCall("CONFIRMED", null, "close");
+  }
+  // not understood
+  c.reprompts[s] = (c.reprompts[s]||0)+1; c.maxReprompt = Math.max(c.maxReprompt, c.reprompts[s]);
+  if(c.reprompts[s] >= 2) return endCall("TRANSFERRED","Bot didn't understand (NLU miss)","transfer");
+  return botSay("reprompt",null,s);
+}
+function categorise(t){ for(const [r,ws] of REASONS){ if(has(t,ws)) return r; } return "Other"; }
+async function onSilence(){
+  const c = call; if(!c || c.ended || c.busy) return;
+  c.silence++;
+  if(c.silence>=2){ return endCall(c.spoke?"TRANSFERRED":"NO_RESPONSE", c.spoke?"Shopper went silent":"No answer / silence", "noResp"); }
+  c.reprompts[c.state] = (c.reprompts[c.state]||0);
+  await botSay("hello",null,c.state);
+}
+async function endCall(outcome, reason, sayKey){
+  const c = call; if(!c || c.ended) return;
+  c.outcome = outcome; if(reason) c.reason = reason; c.ending = true;
+  if(sayKey){ await botSay(sayKey,null,null,false); }
+  c.ended = true; c.endedAt = Date.now();
+  stopListening(); clearInterval(timerT); clearTimeout(silenceT);
+  setStatus("ended"); $("chips").innerHTML="";
+  addMsg("sys", "call ended · "+fmtTime(c.endedAt-c.started));
+  ["typeBox","sendBtn"].forEach(id=>$(id).disabled=true);
+  $("endBtn").disabled = true; $("callBtn").disabled = false; $("playPersona").disabled = false;
+  const r = buildReport(c); r.transcript = c.turns.map(t=>({who:t.who, text:t.text})); showReport(r); live.push(r); saveLive(); renderDash(); syncCall(r);
+}
+async function startCall(auto, persona){
+  if(call && !call.ended) return;
+  try{ speechSynthesis.cancel(); }catch(e){}
+  $("transcript").innerHTML = ""; resetReport();
+  call = newCall(auto, persona);
+  call.reached.intro = true;
+  $("callBtn").disabled = true; $("endBtn").disabled = false; $("playPersona").disabled = true;
+  ["typeBox","sendBtn"].forEach(id=>$(id).disabled = !!auto);
+  addMsg("sys", (auto?"sample shopper: "+persona.label:"calling "+order.name)+" · "+(lang==="hi"?"Hindi":"English"));
+  setStatus("live");
+  const t0 = Date.now(); timerT = setInterval(()=>{ $("timer").textContent = fmtTime(Date.now()-t0); }, 500);
+  await new Promise(r=>setTimeout(r, auto?300:500));
+  botSay("intro", null, "intro");
+}
+async function autoReply(){
+  const c = call; if(!c || c.ended || !c.auto) return;
+  let r = c.persona.r[c.state];
+  if(Array.isArray(r)){ const i = c.personaIdx[c.state]||0; c.personaIdx[c.state] = i+1; r = r[Math.min(i, r.length-1)]; }
+  if(r===undefined) r = "haan";
+  await new Promise(res=>setTimeout(res, 500));
+  if(r===null){ addMsg("sys","…silence…"); await new Promise(res=>setTimeout(res, 900)); return onSilence(); }
+  addMsg("me", r, "sample shopper");
+  await speak(r,{shopper:true});
+  c.lastUserEnd = Date.now(); c.spoke = true; c.silence = 0;
+  c.turns.push({who:"shopper", text:r});
+  await handle(r);
+}
+
+// ---------------- report ----------------
+const OUT_DEFAULT = {label:"Unknown", cls:""};
+const OUT = {
+  CONFIRMED:{label:"Confirmed", cls:"good"}, CANCELLED:{label:"Cancelled before dispatch", cls:"warn"},
+  CALLBACK:{label:"Callback scheduled", cls:"warn"}, TRANSFERRED:{label:"Transferred to human", cls:"bad"}, NO_RESPONSE:{label:"No response", cls:"bad"}
+};
+function buildReport(c){
+  const dur = (c.endedAt - c.started)/1000;
+  const avgLat = c.latencies.length ? c.latencies.reduce((a,b)=>a+b,0)/c.latencies.length/1000 : null;
+  const botText = c.turns.filter(t=>t.who==="bot").map(t=>t.text).join(" ");
+  const checks = [
+    ["Said it's an AI in the first line", /\bAI\b|एआई/.test(c.turns[0] ? c.turns[0].text : "")],
+    ["Read back the order and amount", c.reached.details ? true : (["CONFIRMED","CANCELLED"].includes(c.outcome) ? false : null)],
+    ["Confirmed the delivery address", c.outcome==="CONFIRMED" ? !!(c.reached.address||c.addrUpdated) : null],
+    ["No more than one reprompt per question", c.maxReprompt<=1],
+    ["Replied in under 1.5 s on average", avgLat===null ? null : avgLat<1.5],
+    ["Call under 90 seconds", dur<90],
+    ["Clear outcome written to the order", !!c.outcome]
+  ];
+  const app = checks.filter(x=>x[1]!==null), passed = app.filter(x=>x[1]).length;
+  const score = app.length ? Math.round(passed/app.length*100) : 0;
+  const tags = ["speedbot:"+c.outcome.toLowerCase()];
+  if(c.outcome==="CANCELLED") tags.push("speedbot:reason:"+slug(c.reason));
+  if(c.outcome==="TRANSFERRED") tags.push("speedbot:xfer:"+slug(c.reason));
+  if(c.addrUpdated) tags.push("speedbot:address-updated");
+  if(c.prepaid) tags.push("speedbot:prepaid-link-sent");
+  return {id:c.id, at:new Date(c.started).toISOString(), order:c.order.id, customer:c.order.name, amount:c.order.amount, lang:c.lang,
+    source:c.auto?"sample":"live", persona:c.auto?c.persona.id:null, outcome:c.outcome, reason:c.reason||null, addrUpdated:c.addrUpdated, newAddress:c.newAddr,
+    prepaid:c.prepaid, connected:c.spoke, turns:c.turns.length, duration:+dur.toFixed(1), avgLatency:avgLat===null?null:+avgLat.toFixed(2), quality:score, checks, tags};
+}
+function slug(s){ return (s||"other").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,""); }
+function resetReport(){
+  $("outcomeBox").className="outcome"; $("outcomeTxt").textContent="Call in progress"; $("outcomeSub").textContent="The tag is written when the call ends.";
+  $("reportKv").innerHTML=""; $("judgeBox").classList.remove("show"); $("qScore").textContent="–"; $("qBar").style.width="0"; $("checks").innerHTML=""; $("tagOut").textContent="—"; $("timer").textContent="00:00";
+}
+function showReport(r){
+  const o = OUT[r.outcome] || OUT_DEFAULT;
+  $("outcomeBox").className = "outcome "+o.cls; $("outcomeTxt").textContent = o.label + (r.prepaid?" + prepaid":"");
+  $("outcomeSub").textContent = r.reason ? "Reason: "+r.reason : (r.addrUpdated?"Address updated on the call":"No issues");
+  $("reportKv").innerHTML = [["Order",r.order+" · ₹"+r.amount.toLocaleString("en-IN")],["Duration",r.duration+" s"],["Turns",r.turns],["Avg bot latency",r.avgLatency==null?"–":r.avgLatency+" s"],["Language",r.lang==="hi"?"Hindi":"English"],["Address",r.addrUpdated?"Updated: "+(r.newAddress||""):"Unchanged"]]
+    .map(([k,v])=>`<div><span>${k}</span><span>${esc(String(v))}</span></div>`).join("");
+  $("qScore").textContent = r.quality; $("qBar").style.width = r.quality+"%";
+  $("checks").innerHTML = r.checks.map(([k,v])=>`<div class="${v===null?"na":v?"ok":"no"}"><i>${v===null?"–":v?"✓":"✗"}</i><span>${k}${v===null?" (n/a)":""}</span></div>`).join("");
+  $("tagOut").textContent = JSON.stringify({order:r.order, tags:r.tags||[], outcome:r.outcome, reason:r.reason, quality:r.quality}, null, 2);
+}
+function esc(s){ return s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+
+// ---------------- server sync ----------------
+async function syncCall(r){
+  if(!(HEALTH.gemini || HEALTH.supabase)) return;
+  $("judgeBox").classList.add("show"); $("judgeTxt").textContent = "Reviewing the transcript…";
+  try{
+    const res = await fetch("/api/calls",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.assign({}, r, {source:"browser", checks:r.checks.map(c=>[c[0],c[1]])}))});
+    const j = await res.json();
+    if(!res.ok) throw new Error(j.error||("HTTP "+res.status));
+    showJudge(j.call);
+    if(HEALTH.supabase){ await fetchServer(); renderDash(); }
+  }catch(e){ $("judgeTxt").textContent = "Couldn't reach the server: "+String(e.message||e).slice(0,80); }
+}
+function showJudge(call){
+  const j = call && call.judge;
+  if(!j){ $("judgeTxt").textContent = call && call.judgeError ? "Judge error: "+call.judgeError : "Saved."; return; }
+  const agree = j.outcome===call.outcome ? "agrees with the agent's outcome" : "disagrees: it thinks the outcome was "+j.outcome;
+  $("judgeTxt").innerHTML = "<b>"+(j.quality===null?"–":j.quality)+"/100</b> · "+esc(agree)+". "+esc(j.summary||"");
+}
+async function fetchServer(){
+  if(!HEALTH.supabase) return;
+  try{ const r = await fetch("/api/calls"); const j = await r.json(); SERVER = (j.calls||[]).map(normalise); }catch(e){}
+}
+function normalise(c){
+  return Object.assign({quality:0, connected:true, avgLatency:null, duration:0, customer:"", amount:0}, c,
+    {source: c.source==="live-voice"?"live voice":c.source==="browser"?"live":c.source, quality: c.quality==null?0:c.quality, amount: Number(c.amount)||0, duration: Number(c.duration)||0});
+}
+async function loadHealth(){
+  try{
+    const r = await fetch("/api/health",{cache:"no-store"}); if(!r.ok) throw 0;
+    HEALTH = await r.json();
+  }catch(e){ HEALTH = {gemini:false, supabase:false, livekit:false, model:null, offline:true}; }
+  const pill = (on, txt)=>`<span class="pill ${on?"good":""}">${on?"✓":"○"} ${txt}</span>`;
+  $("svc").innerHTML = HEALTH.offline ? '<span class="pill warn">Offline mode (no server): rules + browser voice</span>' :
+    pill(HEALTH.gemini,"Gemini brain + judge") + pill(HEALTH.supabase,"Shared call log") + pill(HEALTH.livekit,"Live voice agent");
+  $("liveBtn").disabled = !HEALTH.livekit || !window.LivekitClient;
+  $("liveBtn").title = HEALTH.livekit ? "Talk to the real-time AI voice agent" : "Live voice needs LiveKit to be configured";
+  if(HEALTH.gemini) setBrain("llm");
+  await fetchServer(); renderDash();
+}
+
+// ---------------- live voice (LiveKit) ----------------
+let lkRoom = null, liveInfo = null, waveT = null, liveConnected = false;
+async function startLive(){
+  if(lkRoom || (call && !call.ended)) return;
+  const LK = window.LivekitClient;
+  $("transcript").innerHTML = ""; resetReport();
+  addMsg("sys","connecting to the live AI agent · "+order.name+" · "+(lang==="hi"?"Hindi":"English"));
+  $("liveBar").classList.add("show"); $("liveState").textContent = "connecting…"; setStatus("live");
+  ["callBtn","liveBtn","playPersona"].forEach(id=>$(id).disabled=true);
+  const t0 = Date.now(); timerT = setInterval(()=>{ $("timer").textContent = fmtTime(Date.now()-t0); }, 500);
+  try{
+    const r = await fetch("/api/token?order="+encodeURIComponent(order.id.replace("#",""))+"&lang="+lang);
+    const info = await r.json(); if(!r.ok) throw new Error(info.error||"token failed");
+    liveInfo = Object.assign(info, {startedAt:t0});
+    lkRoom = new LK.Room({adaptiveStream:true, dynacast:true});
+    lkRoom.on(LK.RoomEvent.TrackSubscribed, (track)=>{ if(track.kind==="audio"){ const el = track.attach(); el.dataset.lk="1"; document.body.appendChild(el); } });
+    lkRoom.on(LK.RoomEvent.ParticipantAttributesChanged, (changed, p)=>{ const st = p.attributes && p.attributes["lk.agent.state"]; if(st) $("liveState").textContent = {listening:"listening…", thinking:"thinking…", speaking:"speaking…", initializing:"joining…"}[st]||st; });
+    lkRoom.on(LK.RoomEvent.ParticipantConnected, (p)=>{ if(p.isAgent || /agent/i.test(p.identity)) addMsg("sys","agent joined"); });
+    lkRoom.on(LK.RoomEvent.Disconnected, ()=>finishLive(!liveConnected));
+    if(lkRoom.registerTextStreamHandler){
+      lkRoom.registerTextStreamHandler("lk.transcription", async (reader, who)=>{
+        const text = (await reader.readAll() || "").trim(); if(!text) return;
+        const mine = who && lkRoom && who.identity===lkRoom.localParticipant.identity;
+        addMsg(mine?"me":"bot", text, mine?"you":null);
+      });
+    }
+    liveConnected = false;
+    await lkRoom.connect(info.url, info.token);
+    liveConnected = true;
+    await lkRoom.localParticipant.setMicrophoneEnabled(true);
+    $("liveState").textContent = "waiting for the agent…";
+    waveT = setInterval(()=>{ document.querySelectorAll("#wave i").forEach(i=>{ const lvl = lkRoom ? Math.max(...[...lkRoom.remoteParticipants.values()].map(p=>p.audioLevel||0), 0) : 0; i.style.height = (4+Math.random()*14*Math.min(1,lvl*4))+"px"; }); }, 120);
+  }catch(e){
+    addMsg("sys","couldn't start the live call: "+String(e.message||e).slice(0,100));
+    finishLive(true);
+  }
+}
+async function finishLive(failed){
+  if(!lkRoom && !liveInfo) return;
+  const info = liveInfo; liveInfo = null;
+  const room = lkRoom; lkRoom = null;
+  try{ if(room) await room.disconnect(); }catch(e){}
+  document.querySelectorAll("audio[data-lk]").forEach(a=>a.remove());
+  clearInterval(waveT); clearInterval(timerT);
+  $("liveBar").classList.remove("show"); setStatus("ended");
+  ["callBtn","playPersona"].forEach(id=>$(id).disabled=false); $("liveBtn").disabled = !HEALTH.livekit;
+  if(failed || !info) return;
+  addMsg("sys","call ended · waiting for the agent's report…");
+  $("judgeBox").classList.add("show"); $("judgeTxt").textContent = "The agent is posting the call; the Gemini judge is reviewing it…";
+  for(let i=0;i<12;i++){
+    await new Promise(r=>setTimeout(r, 2500));
+    try{
+      const r = await fetch("/api/calls?room="+encodeURIComponent(info.room)); const j = await r.json();
+      const c = (j.calls||[])[0];
+      if(c){ const n = normalise(c); showReport(Object.assign({checks:[]}, n, {checks:(n.checks||[]).map(x=>[x[0], x[1]])})); showJudge(c); await fetchServer(); renderDash(); return; }
+    }catch(e){}
+  }
+  $("judgeTxt").textContent = "No report yet. If this keeps happening, check SPEEDBOT_API_URL in the agent's secrets.";
+}
+
+// ---------------- dashboard ----------------
+function seed(){
+  // deterministic pseudo-random sample calls
+  let x = 7; const rnd = ()=>{ x = (x*9301+49297)%233280; return x/233280; };
+  const mix = [["happy",22],["addr",8],["cancel",9],["busy",6],["human",4],["faq",5],["confused",3],["silent",10],["angry",2]];
+  const total = mix.reduce((a,b)=>a+b[1],0), out = [];
+  const reasons = ["Ordered by mistake","Price too high","Changed mind","Delivery too slow"];
+  for(let i=0;i<60;i++){
+    let p = rnd()*total, id = "happy"; for(const [k,w] of mix){ if(p<w){ id=k; break; } p-=w; }
+    const o = ORDERS[i%3], lat = +(0.55+rnd()*1.1).toFixed(2), l = rnd()<0.35?"hi":"en";
+    let outcome="CONFIRMED", reason=null, prepaid=false, addr=false, connected=true, q=100, dur=40+Math.round(rnd()*30);
+    if(id==="happy"){ prepaid = rnd()<0.45; }
+    if(id==="addr"){ addr = true; prepaid = rnd()<0.2; dur+=15; }
+    if(id==="faq"){ dur+=10; }
+    if(id==="cancel"){ outcome="CANCELLED"; reason=reasons[Math.floor(rnd()*4)]; dur=30+Math.round(rnd()*15); }
+    if(id==="busy"){ outcome="CALLBACK"; reason="Shopper busy, callback requested"; dur=12+Math.round(rnd()*6); }
+    if(id==="human"){ outcome="TRANSFERRED"; reason="Shopper asked for a human"; dur=25; }
+    if(id==="angry"){ outcome="TRANSFERRED"; reason="Upset shopper"; dur=15; }
+    if(id==="confused"){ outcome="TRANSFERRED"; reason="Bot didn't understand (NLU miss)"; q=71; dur=45; }
+    if(id==="silent"){ outcome="NO_RESPONSE"; reason="No answer / silence"; connected=false; q=80; dur=18; }
+    if(lat>=1.5) q = Math.min(q, 86);
+    const d = new Date(Date.UTC(2026,11,19+Math.floor(i/9), 4+Math.floor(rnd()*10), Math.floor(rnd()*60)));
+    out.push({id:i, at:d.toISOString(), order:"#KS-"+(900+i), customer:o.name, amount:o.amount, lang:l, source:"sample", persona:id, outcome, reason, addrUpdated:addr, prepaid, connected,
+      turns:0, duration:dur, avgLatency:connected?lat:null, quality:q});
+  }
+  return out;
+}
+const SEED = seed();
+function loadLive(){ try{ return JSON.parse(localStorage.getItem("speedbot_calls")||"[]"); }catch(e){ return []; } }
+function saveLive(){ try{ localStorage.setItem("speedbot_calls", JSON.stringify(live.slice(-200))); }catch(e){} }
+function pct(a,b){ return b ? Math.round(a/b*100)+"%" : "–"; }
+function renderDash(){
+  const mine = HEALTH.supabase ? SERVER : live;
+  const all = SEED.concat(mine), n = all.length, conn = all.filter(c=>c.connected);
+  const conf = all.filter(c=>c.outcome==="CONFIRMED"), canc = all.filter(c=>c.outcome==="CANCELLED"), xfer = all.filter(c=>c.outcome==="TRANSFERRED");
+  const lats = conn.map(c=>c.avgLatency).filter(v=>v!==null), avgLat = lats.length ? (lats.reduce((a,b)=>a+b,0)/lats.length).toFixed(2)+"s" : "–";
+  const q = Math.round(all.reduce((a,c)=>a+c.quality,0)/n);
+  $("seedCount").textContent = SEED.length;
+  const k = [
+    ["Calls",n, mine.length+(HEALTH.supabase?" live (shared)":" live")],["Connect rate",pct(conn.length,n),"shopper spoke"],["Confirmed",pct(conf.length,conn.length),"of connected"],
+    ["Cancelled pre-dispatch",pct(canc.length,conn.length),"₹"+(canc.length*250).toLocaleString("en-IN")+" RTO saved"],["Transfer rate",pct(xfer.length,conn.length),"to a human"],
+    ["Prepaid conversion",pct(conf.filter(c=>c.prepaid).length,conf.length),"of confirmed"],["Avg bot latency",avgLat,"per turn"],["Avg quality",q,"/ 100"],
+    ["Address fixes",all.filter(c=>c.addrUpdated).length,"wrong addresses caught"],["Callbacks",all.filter(c=>c.outcome==="CALLBACK").length,"scheduled"],
+    ["No response",all.filter(c=>c.outcome==="NO_RESPONSE").length,"to retry"],["Hindi calls",pct(all.filter(c=>c.lang==="hi").length,n),"of all calls"]
+  ];
+  $("kpis").innerHTML = k.map(([a,b,c])=>`<div class="kpi"><small>${a}</small><b>${b}</b><span>${c}</span></div>`).join("");
+  const counts = {}; all.forEach(c=>counts[c.outcome]=(counts[c.outcome]||0)+1);
+  bars("outBars", Object.entries(counts).map(([kk,v])=>[(OUT[kk]||OUT_DEFAULT).label,v]), n);
+  const xr = {}; xfer.forEach(c=>xr[c.reason]=(xr[c.reason]||0)+1);
+  bars("xferBars", Object.entries(xr), xfer.length || 1);
+  const fixes = [];
+  const sorted = Object.entries(xr).sort((a,b)=>b[1]-a[1]);
+  const FIX = {
+    "Shopper asked for a human":"Add answers for the top questions shoppers escalate with; keep the human option, but make the bot worth staying with.",
+    "Bot didn't understand (NLU miss)":"Review missed phrases weekly and add them to the intent set (or turn on the LLM brain for this state).",
+    "Upset shopper":"Cap retries per number and send a WhatsApp heads-up before calling, so the call is expected.",
+    "Shopper went silent":"Shorten the question and repeat the key choice: 'Ship it, yes or no?'"
+  };
+  sorted.slice(0,2).forEach(([r,v])=>fixes.push([r,v,FIX[r]||"Listen to these calls and add a handled path."]));
+  const nr = all.filter(c=>c.outcome==="NO_RESPONSE").length;
+  if(nr) fixes.push(["No answer",nr,"Send a WhatsApp 'we'll call in 2 minutes' message first, and retry at the time the shopper usually orders."]);
+  $("fixes").innerHTML = fixes.map(([r,v,f],i)=>`<div><b>${i+1}. ${esc(r)}</b> <span class="pill">${v} calls</span><p class="hint" style="margin-top:4px">${f}</p></div>`).join("") || "<p class='hint'>No issues yet.</p>";
+  const rows = all.slice().sort((a,b)=>b.at.localeCompare(a.at)).slice(0,25);
+  $("callTable").innerHTML = `<thead><tr><th>When</th><th>Source</th><th>Order</th><th>Customer</th><th>Lang</th><th>Outcome</th><th>Reason</th><th class="num">Duration</th><th class="num">Latency</th><th class="num">Quality</th></tr></thead><tbody>`+
+    rows.map(c=>`<tr><td>${new Date(c.at).toLocaleString("en-IN",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"})}</td><td><span class="pill ${c.source!=="sample"?"sun":""}">${c.source}</span></td><td>${c.order}</td><td>${esc(c.customer)}</td><td>${c.lang==="hi"?"Hindi":"English"}</td><td><span class="pill ${(OUT[c.outcome]||OUT_DEFAULT).cls}">${(OUT[c.outcome]||OUT_DEFAULT).label}${c.prepaid?" + UPI":""}</span></td><td>${esc(c.reason||(c.addrUpdated?"Address updated":"–"))}</td><td class="num">${c.duration}s</td><td class="num">${c.avgLatency===null?"–":c.avgLatency+"s"}</td><td class="num">${c.quality}</td></tr>`).join("")+"</tbody>";
+}
+function bars(id, entries, total){
+  entries.sort((a,b)=>b[1]-a[1]);
+  const max = Math.max(1, ...entries.map(e=>e[1]));
+  $(id).innerHTML = entries.length ? entries.map(([k,v])=>`<div><span><b>${esc(k)}</b><span class="mono">${v} · ${Math.round(v/total*100)}%</span></span><i style="width:${v/max*100}%"></i></div>`).join("") : "<p class='hint'>None yet.</p>";
+}
+
+// ---------------- wiring ----------------
+ORDERS.forEach((o,i)=>{ const op=document.createElement("option"); op.value=i; op.textContent=o.id+" · "+o.name+" · ₹"+o.amount.toLocaleString("en-IN"); $("orderSel").appendChild(op); });
+PERSONAS.forEach((p,i)=>{ const op=document.createElement("option"); op.value=i; op.textContent=p.label; $("personaSel").appendChild(op); });
+function renderOrder(){
+  $("orderKv").innerHTML = [["Customer",order.name],["Phone",order.phone],["Items",order.items.en],["COD amount","₹"+order.amount.toLocaleString("en-IN")],["Ship to",order.addr.en],["RTO risk",order.risk],["Prepaid offer","₹"+order.off+" off"]]
+    .map(([k,v])=>`<div><span>${k}</span><span>${esc(v)}</span></div>`).join("");
+  $("custName").textContent = order.name; $("custAv").textContent = order.first[0];
+  $("custPhone").textContent = order.phone+" · COD ₹"+order.amount.toLocaleString("en-IN");
+}
+$("orderSel").addEventListener("change",e=>{ if(call && !call.ended) return; order = ORDERS[+e.target.value]; renderOrder(); });
+$("personaSel").addEventListener("change",e=>{ const i=+e.target.value; if(!(call && !call.ended)){ order = ORDERS[[0,1,2,0,1,0,2,1,2][i]||0]; $("orderSel").value = ORDERS.indexOf(order); renderOrder(); } });
+document.querySelectorAll("[data-lang]").forEach(b=>b.addEventListener("click",()=>{
+  if(call && !call.ended) return;
+  lang = b.dataset.lang; document.querySelectorAll("[data-lang]").forEach(x=>x.setAttribute("aria-pressed", x===b));
+}));
+$("callBtn").addEventListener("click",()=>startCall(false));
+$("liveBtn").addEventListener("click",startLive);
+$("liveEnd").addEventListener("click",()=>finishLive());
+$("playPersona").addEventListener("click",()=>startCall(true, PERSONAS[+$("personaSel").value]));
+$("endBtn").addEventListener("click",()=>{ try{ speechSynthesis.cancel(); }catch(e){} if(call && !call.ended){ call.busy=false; endCall(call.spoke?(call.outcome||"CALLBACK"):"NO_RESPONSE", call.spoke?"Call ended early":"No answer / silence", null); } });
+$("sendBtn").addEventListener("click",()=>{ const v=$("typeBox").value.trim(); if(!v) return; $("typeBox").value=""; stopListening(); userSaid(v,"typed"); });
+$("typeBox").addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); $("sendBtn").click(); } });
+$("micBtn").addEventListener("click",()=>{
+  if(!SR){ $("micHint").textContent="Speech recognition isn't available in this browser. Use Chrome, or type."; return; }
+  if(!call || call.ended){ $("micHint").textContent="Start a call first."; return; }
+  if(recActive){ stopListening(); return; }
+  $("micAuto").checked = true; startListening();
+});
+$("resetBtn").addEventListener("click",()=>{ live.length=0; saveLive(); renderDash(); });
+document.querySelectorAll("nav.tabs [role=tab]").forEach(t=>t.addEventListener("click",()=>{
+  document.querySelectorAll("nav.tabs [role=tab]").forEach(x=>x.setAttribute("aria-selected", x===t));
+  document.querySelectorAll(".view").forEach(v=>v.classList.toggle("show", v.id==="view-"+t.dataset.view));
+  if(t.dataset.view==="dash") renderDash();
+}));
+renderOrder(); renderDash(); loadHealth();
+window.__speedbot = {get call(){return call;}, live, get health(){return HEALTH;}};
+})();
+</script>
+</body>
+</html>

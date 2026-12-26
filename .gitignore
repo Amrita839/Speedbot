@@ -1,0 +1,9 @@
+node_modules/
+.env
+.env.local
+.vercel/
+agent/.env.local
+agent/.venv/
+agent/__pycache__/
+agent/calls.jsonl
+.DS_Store

@@ -1,0 +1,10 @@
+{
+  "name": "speedbot",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SpeedBot: AI voice agent for COD order confirmation",
+  "type": "module",
+  "dependencies": {
+    "livekit-server-sdk": "2.20.1"
+  }
+}
