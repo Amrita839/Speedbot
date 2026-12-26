@@ -40,6 +40,7 @@ from livekit.agents import (
     function_tool,
     get_job_context,
 )
+from google.genai import types as genai_types
 from livekit.plugins import google, sarvam, silero
 
 load_dotenv(dotenv_path=".env.local")
@@ -230,9 +231,15 @@ async def entrypoint(ctx: JobContext):
     session = AgentSession(
         vad=ctx.proc.userdata["vad"],
         stt=sarvam.STT(language="unknown"),  # auto-detects Hindi, English and code-mixed speech
-        llm=google.LLM(model=os.getenv("GEMINI_MODEL") or "gemini-flash-latest",
-                       api_key=os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")),
+        llm=google.LLM(model=os.getenv("GEMINI_MODEL") or "gemini-3.5-flash",
+                       api_key=os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY"),
+                       # Phone replies are short, so skip most of the model's "thinking" time.
+                       thinking_config=genai_types.ThinkingConfig(
+                           thinking_level=(os.getenv("GEMINI_THINKING") or "minimal").upper()),
+                       max_output_tokens=300,
+                       temperature=0.4),
         tts=sarvam.TTS(target_language_code="hi-IN" if language == "hi" else "en-IN"),
+        preemptive_generation=True,  # start drafting the reply while the shopper is finishing
     )
 
     @session.on("conversation_item_added")
