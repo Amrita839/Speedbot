@@ -33,6 +33,7 @@ from livekit.agents import (
     Agent,
     AgentSession,
     JobContext,
+    JobExecutorType,
     JobProcess,
     RunContext,
     WorkerOptions,
@@ -330,4 +331,10 @@ async def entrypoint(ctx: JobContext):
 
 
 if __name__ == "__main__":
-    cli.run_app(WorkerOptions(entrypoint_fnc=entrypoint, prewarm_fnc=prewarm, agent_name=AGENT_NAME))
+    cli.run_app(WorkerOptions(
+        entrypoint_fnc=entrypoint, prewarm_fnc=prewarm, agent_name=AGENT_NAME,
+        # Small servers (1 GB): run calls as threads in one process instead of
+        # keeping several ~400 MB Python processes warm, which ran out of memory.
+        job_executor_type=JobExecutorType.THREAD,
+        num_idle_processes=1,
+    ))
