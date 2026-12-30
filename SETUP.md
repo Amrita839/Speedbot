@@ -8,7 +8,7 @@ You'll do 6 steps. The website works after step 1 and gets more powerful with ea
 | 1. GitHub + Vercel | Website live (browser call, sample shoppers) | 5 min |
 | 2. Gemini key | AI brain on every reply + AI judge on every call | 3 min |
 | 3. Supabase | One shared call log and dashboard for every visitor | 7 min |
-| 4. LiveKit Cloud | The "⚡ Talk live (AI)" button can open a voice room | 5 min |
+| 4. LiveKit Cloud | The **Start voice call** button can open a voice room | 5 min |
 | 5. Sarvam key | Hindi / Hinglish ears and voice for the live agent | 3 min |
 | 6. Run the voice agent | Real-time AI voice calls work | 15 min |
 
@@ -16,12 +16,11 @@ You'll do 6 steps. The website works after step 1 and gets more powerful with ea
 
 ## 1. GitHub + Vercel
 
-1. Unzip `speedbot.zip`. Open the `speedbot` folder.
-2. On GitHub: **New repository** → name `speedbot` → **Public** → **Create repository**.
-3. Click **uploading an existing file**. Drag in **everything inside** the `speedbot` folder (`index.html`, `package.json`, `api`, `lib`, `vendor`, `agent`, `supabase`, `README.md`, `SETUP.md`, `.gitignore`). Click **Commit changes**.
-   - Tip: if dragging folders doesn't work in your browser, use Chrome, or GitHub Desktop.
-4. On vercel.com: **Add New → Project** → import `speedbot` → Framework Preset **Other** → **Deploy**.
-5. Open your link (e.g. `https://speedbot.vercel.app`). In the left panel under **Live services** you'll see three grey circles. That's expected for now.
+1. Sign in to GitHub and open https://github.com/Amrita839/Speedbot.
+2. If it isn't your repository, click **Fork** to make your own copy.
+3. Check that the folders `api`, `lib`, `vendor`, `agent` and `supabase` are there.
+4. On vercel.com: **Add New → Project** → import `Speedbot` → Framework Preset **Other** → **Deploy**.
+5. Open your link (e.g. `https://speedbot.vercel.app`). At the top right you'll see **AI**, **Call log** and **Voice agent** with grey dots. That's expected for now.
 
 Copy your Vercel link. You'll need it in step 6.
 
@@ -32,21 +31,22 @@ Copy your Vercel link. You'll need it in step 6.
 1. Go to **aistudio.google.com** → sign in with Google → **Get API key** → **Create API key**. Copy it.
 2. Vercel → your project → **Settings → Environment Variables** → add:
    - `GEMINI_API_KEY` = your key
-   - (optional) `GEMINI_MODEL` = a model name from AI Studio, e.g. `gemini-flash-latest` (the default)
-3. **Redeploy**. Refresh the site: "Gemini brain + judge" turns green ✓.
-4. Test: press **Play a sample shopper**. The brain pill says *Brain: Gemini*, and after the call the **Gemini judge** box shows a score and one-line summary.
+   - `GEMINI_MODEL` = `gemini-3.5-flash-lite` (recommended: with the default `gemini-flash-latest`, replies timed out in testing)
+3. **Redeploy**. Refresh the site: the **AI** dot turns green.
+4. Test: next to **Sample call**, press **Run**. Under **Settings** it says *Understanding replies with Gemini*, and after the call the **AI review** box shows a score and one-line summary.
 
 ## 3. Supabase (shared call log)
 
 1. **supabase.com** → **New project** → name `speedbot`, pick a region close to India (e.g. Mumbai), set a database password (save it somewhere safe) → **Create**.
+   - Already have the project? Open it, restore it if it says paused, and skip step 2 if **Table Editor** shows a `calls` table.
 2. Left menu **SQL Editor** → **New query** → paste everything from `supabase/schema.sql` → **Run**. You should see "Success".
 3. Left menu **Project Settings → API** (or **API Keys**):
-   - copy the **Project URL**
+   - copy the **Project URL** (`https://<project-id>.supabase.co`, with nothing after `.co`)
    - copy the **service_role** key (or a **secret** key, `sb_secret_...`). This key is powerful: only ever paste it into Vercel.
 4. Vercel → Environment Variables → add:
    - `SUPABASE_URL` = Project URL
    - `SUPABASE_SERVICE_ROLE_KEY` = the service_role / secret key
-5. **Redeploy**. "Shared call log" turns green ✓. Make a call; it now appears on the **Dashboard** for everyone, labelled `live`.
+5. **Redeploy**. The **Call log** dot turns green. Make a browser call; it now appears on the **Dashboard** for everyone, labelled `live`. Sample calls are labelled `sample` and only count when **Include sample data** is ticked.
 
 ## 4. LiveKit Cloud (live voice rooms)
 
@@ -58,7 +58,7 @@ Copy your Vercel link. You'll need it in step 6.
    - `LIVEKIT_URL` = the wss URL
    - `LIVEKIT_API_KEY` = API key
    - `LIVEKIT_API_SECRET` = API secret
-4. **Redeploy**. "Live voice agent" turns green ✓ and the **⚡ Talk live (AI)** button is enabled.
+4. **Redeploy**. The **Voice agent** dot turns green and **Start voice call** is enabled.
    It won't talk back yet: the agent itself starts in step 6.
 
 ## 5. Sarvam (Indian-language speech)
@@ -75,7 +75,7 @@ The agent is a Python program in the `agent` folder. Start by running it on your
 Open **Terminal** and run:
 
 ```bash
-cd ~/Downloads/speedbot/agent        # wherever you unzipped it
+cd ~/Downloads/Speedbot-main/agent   # GitHub → Code → Download ZIP, then unzip
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
@@ -91,7 +91,7 @@ LIVEKIT_API_KEY=...
 LIVEKIT_API_SECRET=...
 GOOGLE_API_KEY=...            (your Gemini key)
 SARVAM_API_KEY=...
-SPEEDBOT_API_URL=https://speedbot.vercel.app   (your Vercel link, no slash at the end)
+SPEEDBOT_API_URL=https://speedbot-one.vercel.app   (your Vercel link, no slash at the end)
 ```
 
 Save, then:
@@ -101,7 +101,7 @@ python agent.py download-files
 python agent.py dev
 ```
 
-Leave it running. On your website press **⚡ Talk live (AI)**, allow the microphone, and say "haan ji, boliye". Asha should greet you and run the COD flow. Hang up: the report and Gemini judge appear on the right, and the call shows on the Dashboard as `live voice`.
+Leave it running. On your website press **Start voice call**, allow the microphone, and say "haan ji, boliye". Asha should greet you and run the COD flow. Hang up: the report and AI review appear on the right, and the call shows on the Dashboard as `live voice`.
 
 ### 6b. Deploy it so it runs without your laptop
 
@@ -110,7 +110,7 @@ LiveKit Cloud can host the agent using the `Dockerfile` in the `agent` folder.
 ```bash
 brew install livekit-cli              # installs the `lk` command
 lk cloud auth                         # log in and pick your speedbot project
-cd ~/Downloads/speedbot/agent
+cd ~/Downloads/Speedbot-main/agent
 lk agent create --secrets-file .env.local
 ```
 
@@ -124,12 +124,13 @@ lk agent create --secrets-file .env.local
 
 | What you see | Fix |
 |---|---|
-| Circles stay grey after adding keys | You didn't redeploy, or the variable name has a typo. Names must match exactly. |
+| Status dots stay grey after adding keys | You didn't redeploy, or the variable name has a typo. Names must match exactly. |
 | "Gemini failed (HTTP 404)" | The model name isn't available on your key. Remove `GEMINI_MODEL` or set one listed in AI Studio. |
-| "Gemini failed (HTTP 429)" | Free-tier rate limit. Wait a minute, or untick "Gemini reads every reply". |
+| "Gemini failed (HTTP 429)" | Free-tier rate limit. Wait a minute, or untick **Settings → Use Gemini for every reply**. |
 | Live call says "waiting for the agent…" forever | The agent isn't running (step 6), or its LiveKit keys are for a different project than Vercel's. |
 | Agent talks, but no report appears | `SPEEDBOT_API_URL` is missing or wrong in the agent's `.env.local` / secrets. |
 | No sound from the agent | Check your speaker volume and that the tab isn't muted. Use Chrome. |
+| "This operation was aborted", or slow AI replies | Set `GEMINI_MODEL` to `gemini-3.5-flash-lite` and redeploy. |
 | "Mic blocked" | Click the lock icon in the address bar → allow Microphone → reload. |
 
 ## Keeping your free credits safe

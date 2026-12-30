@@ -2,11 +2,11 @@
 
 SpeedBot calls a shopper who placed a cash-on-delivery (COD) order, confirms it in English, Hindi or Hinglish, checks the address, offers a prepaid UPI discount, and handles cancels, callbacks and "let me talk to a human". Every call is **judged by an LLM** (outcome, reason, tags, quality checklist) and lands in a **shared call log** with a dashboard of the metrics a voice team runs on.
 
-**Live demo:** _add your Vercel link here_
+**Live demo:** https://speedbot-one.vercel.app/
 
 ## Two ways to call
 
-| | ⚡ Live AI call | 📞 Browser call |
+| | Voice call | Browser call |
 |---|---|---|
 | Ears | Sarvam speech-to-text (auto-detects Hindi / English / Hinglish) | Browser speech recognition, typing, or sample shoppers |
 | Brain | Gemini runs the conversation and calls tools | Gemini classifies each reply (Hinglish rules as fallback) |
@@ -49,7 +49,7 @@ Said it's an AI in the first line · read back the order and amount · confirmed
 
 ## Run it
 
-See **[SETUP.md](SETUP.md)**. Without any keys the site still works in offline mode (keyword rules + browser voice).
+See **[SETUP.md](SETUP.md)**. Without any keys the browser call and sample calls still work (keyword rules + browser voice). Sample calls show on the dashboard only when **Include sample data** is ticked.
 
 ## Roadmap
 
