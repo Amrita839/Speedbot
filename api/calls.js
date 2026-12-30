@@ -27,7 +27,9 @@ function clean(b) {
     duration: Number(b.duration) || null,
     avgLatency: b.avgLatency === null || b.avgLatency === undefined ? null : Number(b.avgLatency),
     quality: Number.isFinite(Number(b.quality)) ? Number(b.quality) : null,
-    checks: Array.isArray(b.checks) ? b.checks.slice(0, 12) : [],
+    checks: Array.isArray(b.checks)
+      ? b.checks.slice(0, 12).filter(Array.isArray).map((c) => [str(c[0], 80) || "", c[1] === null ? null : Boolean(c[1]), str(c[2], 100) || ""])
+      : [],
     tags: Array.isArray(b.tags) ? b.tags.slice(0, 10).map((t) => str(t, 80)) : [],
     transcript,
   };
