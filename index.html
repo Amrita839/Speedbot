@@ -751,7 +751,7 @@ function showReport(r){
   const o = OUT[r.outcome] || OUT_DEFAULT;
   $("outcomeBox").className = "outcome "+o.cls; $("outcomeTxt").textContent = o.label + (r.prepaid?" + prepaid":"");
   $("outcomeSub").textContent = r.reason ? "Reason: "+r.reason : (r.addrUpdated?"Address updated on the call":"No issues");
-  $("reportKv").innerHTML = [["Order",r.order+" · ₹"+r.amount.toLocaleString("en-IN")],["Duration",r.duration+" s"],["Turns",r.turns],["Avg bot latency",r.avgLatency==null?"–":r.avgLatency+" s"],["Language",r.lang==="hi"?"Hindi":"English"],["Address",r.addrUpdated?"Updated: "+(r.newAddress||""):"Unchanged"]]
+  $("reportKv").innerHTML = [["Order",r.order+" · ₹"+r.amount.toLocaleString("en-IN")],["Duration",r.duration+" s"],["Turns",r.turns ?? (r.transcript ? r.transcript.length : "–")],["Avg bot latency",r.avgLatency==null?"–":r.avgLatency+" s"],["Language",r.lang==="hi"?"Hindi":"English"],["Address",r.addrUpdated?"Updated: "+(r.newAddress||""):"Unchanged"]]
     .map(([k,v])=>`<div><span>${k}</span><span>${esc(String(v))}</span></div>`).join("");
   $("qScore").textContent = r.quality; $("qBar").style.width = r.quality+"%";
   $("checks").innerHTML = (r.checks||[]).map(([k,v])=>`<li class="${v===null?"na":v?"ok":"no"}"><span>${esc(k)}</span><em>${v===null?"N/A":v?"Pass":"Fail"}</em></li>`).join("");
@@ -821,11 +821,13 @@ async function startLive(){
     if(lkRoom.registerTextStreamHandler){
       const seenSeg = new Set(); let lastLine = "";
       lkRoom.registerTextStreamHandler("lk.transcription", async (reader, who)=>{
-        const a = (reader.info && reader.info.attributes) || {};
         const text = (await reader.readAll() || "").trim(); if(!text) return;
-        if(a["lk.transcription_final"] === "false") return;
-        const seg = a["lk.segment_id"]; if(seg){ if(seenSeg.has(seg)) return; seenSeg.add(seg); }
+        // Read these after readAll: LiveKit marks a line final only when its stream closes.
+        const a = (reader.info && reader.info.attributes) || {};
         const mine = who && lkRoom && who.identity===lkRoom.localParticipant.identity;
+        // Skip the shopper's half-heard guesses. A closed agent stream is already the whole line.
+        if(mine && a["lk.transcription_final"] === "false") return;
+        const seg = a["lk.segment_id"]; if(seg){ if(seenSeg.has(seg)) return; seenSeg.add(seg); }
         const key = (mine?"me|":"bot|") + text; if(key === lastLine) return; lastLine = key;
         addMsg(mine?"me":"bot", text, mine?"you":null);
       });
