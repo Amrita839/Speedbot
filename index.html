@@ -314,7 +314,7 @@ footer{color:var(--muted);font-size:.78rem;padding:16px 0 32px;border-top:1px so
 
     <div class="card dempty" id="dashEmpty">
       <h2>No calls yet</h2>
-      <p class="muted">Make a call on the Calls tab and it will show up here. Want to see what a busy day looks like first?</p>
+      <p class="muted">Make a call on the Calls tab and it will show up here. Sample calls are counted only when you include sample data.</p>
       <button class="btn" type="button" id="dashSample">Preview with sample data</button>
     </div>
 
@@ -754,17 +754,17 @@ function showReport(r){
   $("reportKv").innerHTML = [["Order",r.order+" · ₹"+r.amount.toLocaleString("en-IN")],["Duration",r.duration+" s"],["Turns",r.turns],["Avg bot latency",r.avgLatency==null?"–":r.avgLatency+" s"],["Language",r.lang==="hi"?"Hindi":"English"],["Address",r.addrUpdated?"Updated: "+(r.newAddress||""):"Unchanged"]]
     .map(([k,v])=>`<div><span>${k}</span><span>${esc(String(v))}</span></div>`).join("");
   $("qScore").textContent = r.quality; $("qBar").style.width = r.quality+"%";
-  $("checks").innerHTML = (r.checks||[]).map(([k,v])=>`<li class="${v===null?"na":v?"ok":"no"}"><span>${k}</span><em>${v===null?"N/A":v?"Pass":"Fail"}</em></li>`).join("");
+  $("checks").innerHTML = (r.checks||[]).map(([k,v])=>`<li class="${v===null?"na":v?"ok":"no"}"><span>${esc(k)}</span><em>${v===null?"N/A":v?"Pass":"Fail"}</em></li>`).join("");
   $("tagOut").textContent = JSON.stringify({order:r.order, tags:r.tags||[], outcome:r.outcome, reason:r.reason, quality:r.quality}, null, 2);
 }
-function esc(s){ return s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
 
 // ---------------- server sync ----------------
 async function syncCall(r){
   if(!(HEALTH.gemini || HEALTH.supabase)) return;
   $("judgeBox").classList.add("show"); $("judgeTxt").textContent = "Reviewing the transcript…";
   try{
-    const res = await fetch("/api/calls",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.assign({}, r, {source:"browser", checks:r.checks.map(c=>[c[0],c[1]])}))});
+    const res = await fetch("/api/calls",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.assign({}, r, {source: r.source==="sample" ? "sample" : "browser", checks:r.checks.map(c=>[c[0],c[1]])}))});
     const j = await res.json();
     if(!res.ok) throw new Error(j.error||("HTTP "+res.status));
     showJudge(j.call);
@@ -783,7 +783,7 @@ async function fetchServer(){
 }
 function normalise(c){
   return Object.assign({quality:0, connected:true, avgLatency:null, duration:0, customer:"", amount:0}, c,
-    {source: c.source==="live-voice"?"live voice":c.source==="browser"?"live":c.source, quality: c.quality==null?0:c.quality, amount: Number(c.amount)||0, duration: Number(c.duration)||0});
+    {source: c.source==="live-voice"?"live voice":c.source==="browser"?"live":c.source, customer: c.customer||"", quality: Number(c.quality)||0, amount: Number(c.amount)||0, duration: Number(c.duration)||0});
 }
 async function loadHealth(){
   try{
@@ -897,15 +897,16 @@ function saveLive(){ try{ localStorage.setItem("speedbot_calls", JSON.stringify(
 function pct(a,b){ return b ? Math.round(a/b*100)+"%" : "–"; }
 let showSample = false;
 function renderDash(){
-  const mine = HEALTH.supabase ? SERVER : live;
-  const all = (showSample ? SEED : []).concat(mine), n = all.length, conn = all.filter(c=>c.connected);
+  const stored = HEALTH.supabase ? SERVER : live;
+  const mine = stored.filter(c=>c.source!=="sample"), runs = stored.filter(c=>c.source==="sample");
+  const all = (showSample ? SEED.concat(runs) : []).concat(mine), n = all.length, conn = all.filter(c=>c.connected);
   const conf = all.filter(c=>c.outcome==="CONFIRMED"), canc = all.filter(c=>c.outcome==="CANCELLED"), xfer = all.filter(c=>c.outcome==="TRANSFERRED");
   const lats = conn.map(c=>c.avgLatency).filter(v=>v!==null), avgLat = lats.length ? (lats.reduce((a,b)=>a+b,0)/lats.length).toFixed(2)+"s" : "–";
   const q = n ? Math.round(all.reduce((a,c)=>a+c.quality,0)/n) : "–";
   if($("seedCount")) $("seedCount").textContent = SEED.length;
   $("dashEmpty").hidden = n>0; $("dashBody").hidden = n===0;
   const k = [
-    ["Calls", n, showSample ? mine.length+" real, "+SEED.length+" sample" : (HEALTH.supabase ? "all visitors" : "this browser")],
+    ["Calls", n, showSample ? mine.length+" real, "+(SEED.length+runs.length)+" sample" : (HEALTH.supabase ? "all visitors" : "this browser")],
     ["Connect rate", pct(conn.length,n), "shopper answered"],
     ["Confirmed", pct(conf.length,conn.length), "of answered calls"],
     ["Cancelled before dispatch", pct(canc.length,conn.length), canc.length ? "≈ ₹"+(canc.length*250).toLocaleString("en-IN")+" in returns avoided" : "of answered calls"],
@@ -933,7 +934,7 @@ function renderDash(){
   $("fixes").innerHTML = fixes.map(([r,v,f],i)=>`<div class="fix"><div class="fixh"><b>${esc(r)}</b><span class="muted">${v} call${v===1?"":"s"}</span></div><p>${f}</p></div>`).join("") || "<p class='muted'>Nothing to fix yet.</p>";
   const rows = all.slice().sort((a,b)=>b.at.localeCompare(a.at)).slice(0,25);
   $("callTable").innerHTML = `<thead><tr><th>When</th><th>Source</th><th>Order</th><th>Customer</th><th>Lang</th><th>Outcome</th><th>Reason</th><th class="num">Duration</th><th class="num">Latency</th><th class="num">Quality</th></tr></thead><tbody>`+
-    rows.map(c=>`<tr><td>${new Date(c.at).toLocaleString("en-IN",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"})}</td><td><span class="tag ${c.source==="sample"?"":"real"}">${c.source}</span></td><td>${c.order}</td><td>${esc(c.customer)}</td><td>${c.lang==="hi"?"Hindi":"English"}</td><td><span class="pill ${(OUT[c.outcome]||OUT_DEFAULT).cls}">${(OUT[c.outcome]||OUT_DEFAULT).label}${c.prepaid?" + UPI":""}</span></td><td>${esc(c.reason||(c.addrUpdated?"Address updated":"–"))}</td><td class="num">${c.duration}s</td><td class="num">${c.avgLatency==null?"–":c.avgLatency+"s"}</td><td class="num">${c.quality}</td></tr>`).join("")+"</tbody>";
+    rows.map(c=>`<tr><td>${new Date(c.at).toLocaleString("en-IN",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"})}</td><td><span class="tag ${c.source==="sample"?"":"real"}">${esc(c.source)}</span></td><td>${esc(c.order)}</td><td>${esc(c.customer)}</td><td>${c.lang==="hi"?"Hindi":"English"}</td><td><span class="pill ${(OUT[c.outcome]||OUT_DEFAULT).cls}">${(OUT[c.outcome]||OUT_DEFAULT).label}${c.prepaid?" + UPI":""}</span></td><td>${esc(c.reason||(c.addrUpdated?"Address updated":"–"))}</td><td class="num">${esc(c.duration)}s</td><td class="num">${c.avgLatency==null?"–":esc(c.avgLatency)+"s"}</td><td class="num">${esc(c.quality)}</td></tr>`).join("")+"</tbody>";
 }
 function bars(id, entries, total){
   entries.sort((a,b)=>b[1]-a[1]);
